@@ -1,0 +1,14 @@
+#!/sbin/openrc-run
+
+description="Implements a synchronous (multi-room-capable) AirPlay receiver"
+command="/usr/bin/shairport-sync"
+command_background="yes"
+
+pidfile="/run/$RC_SVCNAME.pid"
+output_logger="logger -t $RC_SVCNAME -p daemon.info"
+error_logger="$output_logger"
+
+depend() {
+	need net localmount avahi-daemon nqptp
+	use logger
+}

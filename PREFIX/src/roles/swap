@@ -46,12 +46,20 @@ if "$CREATE_SWAP"; then
 		$1 == "/swapfile" && $3 == "swap" { found=1 }
 		END { exit !found }
 	' || printf '/swapfile none swap defaults 0 0\n' | sudo tee -a /etc/fstab
+	if exists rc-service; then
+		sudo rc-update -q add swap
+		sudo rc-service -q swap start
+	fi
 fi
 
 if "$SWAP_HIBERNATE"; then
 	grep -qw disk /sys/power/state && [ -e /sys/power/resume_offset ] \
 		|| die 'kernel does not support swapfile hibernation'
 
+	if command -v apk >/dev/null; then
+		command -v filefrag >/dev/null || sudo apk add -q e2fsprogs-extra
+		command -v getconf >/dev/null || sudo apk add musl-utils
+	fi
 	offset="$(
 		sudo env LC_ALL=C filefrag -b"$(getconf PAGESIZE)" -v /swapfile \
 			| awk '
@@ -64,8 +72,36 @@ if "$SWAP_HIBERNATE"; then
 	)"
 	uuid="$(device_uuid "$(device_of /swapfile)")"
 	[ -n "$uuid" ] || die 'cannot determine resume device UUID'
+	opts="resume=UUID=$uuid resume_offset=$offset"
 
-	if [ -f /etc/arch-release ] && [ -f /boot/syslinux.cfg ]; then
+	update_assignment() {
+		awk -v k="$1" -v value="${2-}" -v opts="$opts" '
+			value != "" && index($0, k "=") == 1 {
+				print k "=" value; found++; next
+			}
+			index($0, k "=\"") == 1 && $0 ~ /"$/ {
+				s = " " substr($0, length(k) + 3, length($0) - length(k) - 3)
+				gsub(/[[:space:]]+resume(_offset)?=[^[:space:]]+/, "", s)
+				s = s " " opts; sub(/^ +/, "", s)
+				$0 = sprintf("%s=\"%s\"", k, s)
+				found++
+			}
+			{ print }
+			END { exit (found != 1) }
+		' || die "expected one supported $1 assignment"
+	}
+	if [ -f /etc/default/grub ] && [ -f /boot/grub/grub.cfg ]; then
+		sudo cat /etc/default/grub \
+			| update_assignment GRUB_CMDLINE_LINUX_DEFAULT \
+			| sponge /etc/default/grub
+		sudo grub-mkconfig -o /boot/grub/grub.cfg
+	elif [ -f /etc/update-extlinux.conf ] && [ -f /boot/extlinux.conf ]; then
+		sudo cat /etc/update-extlinux.conf \
+			| update_assignment default_kernel_opts \
+			| update_assignment overwrite 1 \
+			| sponge /etc/update-extlinux.conf
+		sudo update-extlinux
+	elif [ -f /etc/arch-release ] && [ -f /boot/syslinux.cfg ]; then
 		for cfg in /boot/syslinux.cfg /boot/EFI/BOOT/syslinux.cfg; do
 			[ -f "$cfg" ] || continue
 			sudo cat "$cfg" \

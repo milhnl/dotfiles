@@ -1,0 +1,14 @@
+#!/sbin/openrc-run
+
+description="Not Quite implements PTP"
+command="/usr/bin/nqptp"
+command_background="yes"
+
+pidfile="/run/$RC_SVCNAME.pid"
+output_logger="logger -t $RC_SVCNAME -p daemon.info"
+error_logger="$output_logger"
+
+depend() {
+	need net localmount
+	use logger
+}

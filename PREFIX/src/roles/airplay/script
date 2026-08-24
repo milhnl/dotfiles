@@ -2,7 +2,9 @@
 #airplay - install shairport-sync and set it up
 set -eux
 
+exists() { command -v "$1" >/dev/null 2>&1; }
 in_dir() (cd "$1" && shift && "$@")
+lineinfile() (grep -qxF "$2" "$1" || echo "$2" | sudo tee -a "$1" >/dev/null)
 sponge() { set -- "$1" "$(mktemp)" && cat >"$2" && sudo mv "$2" "$1"; }
 prepend() {
 	if ! <"$1" sudo grep -qxF "$2"; then
@@ -25,22 +27,28 @@ makepkg_needed() {
 		|| makepkg -si --noconfirm --needed -p "$1.PKGBUILD"
 }
 
+if exists apk; then
+	in_dir airplay/milhnl/nqptp abuild_wrap -rk
+	in_dir airplay/milhnl/shairport-sync abuild_wrap -rk
+	sudo apk add -q --upgrade \
+		nqptp@milhnl shairport-sync@milhnl shairport-sync-openrc@milhnl
+elif exists pacman; then
+	#Install shairport-sync usable development version
+	in_dir airplay makepkg_needed nqptp
+	in_dir airplay makepkg_needed shairport-sync
+	sudo pacman --needed --noconfirm -qS avahi
+	</etc/systemd/resolved.conf sed -E \
+		'/^#?MulticastDNS/d;/^\[Resolve\]$/a MulticastDNS=no' \
+		| sponge /etc/systemd/resolved.conf
+	sudo chown root:root /etc/systemd/resolved.conf
+	sudo chmod og=r /etc/systemd/resolved.conf
+
+	expr "$(readlink -f /usr/lib/libsodium.so.23)" : /usr/lib/libsodium.so \
+		>/dev/null \
+		|| sudo ln -s /usr/lib/libsodium.so.26 /usr/lib/libsodium.so.23
+fi
+
 SINK_TYPE="${SINK_TYPE-pipewire}"
-
-#Install shairport-sync usable development version
-in_dir airplay makepkg_needed nqptp
-in_dir airplay makepkg_needed shairport-sync
-sudo pacman --needed --noconfirm -qS avahi
-</etc/systemd/resolved.conf sed -E \
-	'/^#?MulticastDNS/d;/^\[Resolve\]$/a MulticastDNS=no' \
-	| sponge /etc/systemd/resolved.conf
-sudo chown root:root /etc/systemd/resolved.conf
-sudo chmod og=r /etc/systemd/resolved.conf
-
-expr "$(readlink -f /usr/lib/libsodium.so.23)" : /usr/lib/libsodium.so \
-	>/dev/null \
-	|| sudo ln -s /usr/lib/libsodium.so.26 /usr/lib/libsodium.so.23
-
 case "$SINK_TYPE" in
 alsa)
 	MPRIS_SERVICE_BUS=system
@@ -64,8 +72,16 @@ esac
 	| sudo tee "/etc/shairport-sync.conf" >/dev/null
 
 if [ "$SINK_TYPE" = alsa ]; then
-	sudo systemctl enable shairport-sync nqptp avahi-daemon
-	sudo systemctl restart shairport-sync nqptp avahi-daemon
+	if exists rc-service; then
+		sudo rc-update add -q shairport-sync
+		sudo rc-service -q dbus start         #Starting as dep fails below
+		sudo rc-service -q avahi-daemon start #Starting as dep fails below
+		sudo rc-service -q nqptp start        #Starting as dep fails below
+		sudo rc-service -q shairport-sync restart
+	elif exists systemctl; then
+		sudo systemctl enable shairport-sync nqptp avahi-daemon
+		sudo systemctl restart shairport-sync nqptp avahi-daemon
+	fi
 fi
 
 if </proc/cpuinfo grep -q '^Model.*Raspberry Pi 3'; then

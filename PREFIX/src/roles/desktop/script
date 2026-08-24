@@ -1,25 +1,29 @@
 #!/usr/bin/env sh
 #desktop - install desktop programs and configuration
+
+exists() { command -v "$1" >/dev/null 2>&1; }
 set_file() (f="$1" && shift && printf '%s\n' "$@" | sudo tee "$f" >/dev/null)
 
 case "$(uname -s)" in
 Linux)
-	sudo pacman --needed --noconfirm -qS sway swaybg \
-		adobe-source-sans-fonts ttf-sourcecodepro-nerd ttf-joypixels \
-		xdg-desktop-portal-wlr gnome-themes-extra gammastep darkman avahi \
-		pipewire pipewire-pulse wireplumber pipewire-zeroconf gcr bluez
-	printf %s 'm mil video' | sudo systemd-sysusers -
+	if exists apk; then
+		sudo setup-wayland-base
+		sudo setup-desktop sway
+		sudo apk add darkman pinentry-qt
+	elif exists pacman; then
+		sudo pacman --needed --noconfirm -qS sway swaybg \
+			adobe-source-sans-fonts ttf-sourcecodepro-nerd ttf-joypixels \
+			xdg-desktop-portal-wlr gnome-themes-extra gammastep darkman avahi \
+			pipewire pipewire-pulse wireplumber pipewire-zeroconf gcr bluez
+		printf %s 'm mil video' | sudo systemd-sysusers -
+	fi
+	if exists rc-service; then
+		LOGIND_CONF_DIR=/etc/elogind
+	elif exists systemctl; then
+		LOGIND_CONF_DIR=/etc/systemd
+	fi
 	sudo systemd-tmpfiles --create - <<-EOF
-		f+~ /etc/systemd/system/getty@tty1.service.d/override.conf - - - - $(
-			{ base64 | tr -d '\n'; } <<-CONF
-				[Service]
-				Type=simple
-				ExecStart=
-				ExecStart=-/usr/bin/agetty --skip-login --login-options \
-					"-f mil" --noissue --noclear %I $TERM
-			CONF
-		)
-		f+~ /etc/systemd/logind.conf.d/60-gui.conf - - - - $(
+		f+~ $LOGIND_CONF_DIR/logind.conf.d/60-gui.conf - - - - $(
 			{ base64 | tr -d '\n'; } <<-CONF
 				[Login]
 				HandlePowerKey=lock
@@ -30,7 +34,7 @@ Linux)
 				HandleLidSwitchDocked=ignore
 			CONF
 		)
-		f+~ /etc/systemd/sleep.conf.d/60-gui.conf - - - - $(
+		f+~ $LOGIND_CONF_DIR/sleep.conf.d/60-gui.conf - - - - $(
 			{ base64 | tr -d '\n'; } <<-CONF
 				[Sleep]
 				HibernateDelaySec=3600

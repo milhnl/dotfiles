@@ -1,0 +1,20 @@
+{
+  "lastChangelogVersion": "1.8.0",
+  "theme": "light",
+  "quietStartup": true,
+  "enableInstallTelemetry": false,
+  "enableAnalytics": false,
+  "defaultProvider": "ollama",
+  "defaultModel": "qwen4-35b-a3b",
+  "enabledModels": [
+    "openai-codex/gpt-6.2-astra:medium",
+    "openai-codex/gpt-6.2-sol:medium",
+    "ollama/qwen3.8-flash-next",
+    "ollama/qwen4-35b-a3b",
+    "ollama/qwen3.8"
+  ],
+  "terminal": {
+    "showTerminalProgress": true
+  },
+  "hideThinkingBlock": false
+}

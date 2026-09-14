@@ -6,6 +6,10 @@ command_background="yes"
 pidfile="${XDG_RUNTIME_DIR}/swayidle.pid"
 error_logger="logger -t '${RC_SVCNAME}' -p daemon.error"
 
+depend() {
+	need quickshell
+}
+
 stop() {
 	# session-idle execs swayidle; its original executable no longer matches.
 	ebegin "Stopping swayidle"

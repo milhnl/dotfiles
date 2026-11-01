@@ -68,7 +68,7 @@ Linux)
 				esac
 			}
 			ALPINE_BRANCH="$(alpine_version_to_branch)"
-			find "/usr/local/share/alpine-repo/$ALPINE_BRANCH" \
+			find "/usr/local/share/pkg-mirror/alpine/$ALPINE_BRANCH" \
 				-maxdepth 3 -mindepth 3 -name APKINDEX.tar.gz 2>/dev/null \
 				| sed 's|/[^/]*/APKINDEX.tar.gz||' \
 				| sort -u \

@@ -1,0 +1,35 @@
+#!/usr/bin/env sh
+#swap - enable swap
+set -eu
+
+MEM_SIZE="$(</proc/meminfo awk '/^MemTotal:/ { print $2 "K" }')"
+case "${CREATE_SWAP-}" in
+"")
+	if grep -qw hypervisor /proc/cpuinfo; then
+		CREATE_SWAP=false
+	else
+		CREATE_SWAP=true
+	fi
+	;;
+1 | true | yes) CREATE_SWAP=true ;;
+*) CREATE_SWAP=false ;;
+esac
+
+if "$CREATE_SWAP"; then
+	if [ ! -e /swapfile ]; then
+		SWAP_SIZE="${SWAP_SIZE:-$MEM_SIZE}"
+		tmp="$(sudo mktemp /.swapfile.XXXXXX)"
+		trap 'sudo rm -f "$tmp"' EXIT
+		sudo fallocate -l "$SWAP_SIZE" "$tmp"
+		sudo mkswap "$tmp"
+		sudo ln "$tmp" /swapfile
+		sudo rm "$tmp"
+		trap - EXIT
+	fi
+
+	grep -q '^/swapfile[[:space:]]' /proc/swaps || sudo swapon /swapfile
+	</etc/fstab awk '
+		$1 == "/swapfile" && $3 == "swap" { found=1 }
+		END { exit !found }
+	' || printf '/swapfile none swap defaults 0 0\n' | sudo tee -a /etc/fstab
+fi

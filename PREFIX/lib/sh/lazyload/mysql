@@ -1,6 +1,7 @@
 #!/usr/bin/env sh
 set -eu
 
+# shellcheck source=../../../src/roles/mariadb
 . "$PREFIX/src/roles/mariadb"
 
 exec mysql "$@"

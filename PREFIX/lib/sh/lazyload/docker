@@ -1,6 +1,7 @@
 #!/usr/bin/env sh
 set -eu
 
+# shellcheck source=../../../src/roles/docker
 . "$PREFIX/src/roles/docker"
 
 exec docker "$@"

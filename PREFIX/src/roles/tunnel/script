@@ -7,6 +7,7 @@ set -eu
 exists() { command -v "$1" >/dev/null 2>&1; }
 
 #Create local tunnel user
+# shellcheck source=./add_tunnel_user
 . tunnel/add_tunnel_user
 
 #Create ssh key

@@ -2,6 +2,11 @@
 #swap - enable swap
 set -eu
 
+die() { if [ "$#" -gt 0 ]; then printf "%s\n" "$*" >&2; fi && exit 1; }
+device_of() { df -P "$1" | awk 'END { print $1 }'; }
+device_uuid() { sudo blkid "$1" | sed -n 's/.* UUID="\([^"]*\)".*/\1/p'; }
+sponge() { set -- "$1" "$(mktemp)" && cat >"$2" && sudo mv "$2" "$1"; }
+
 MEM_SIZE="$(</proc/meminfo awk '/^MemTotal:/ { print $2 "K" }')"
 case "${CREATE_SWAP-}" in
 "")
@@ -13,6 +18,11 @@ case "${CREATE_SWAP-}" in
 	;;
 1 | true | yes) CREATE_SWAP=true ;;
 *) CREATE_SWAP=false ;;
+esac
+case "${SWAP_HIBERNATE-}" in
+"") SWAP_HIBERNATE="$CREATE_SWAP" ;;
+1 | true | yes) SWAP_HIBERNATE=true ;;
+*) SWAP_HIBERNATE=false ;;
 esac
 
 if "$CREATE_SWAP"; then
@@ -32,4 +42,45 @@ if "$CREATE_SWAP"; then
 		$1 == "/swapfile" && $3 == "swap" { found=1 }
 		END { exit !found }
 	' || printf '/swapfile none swap defaults 0 0\n' | sudo tee -a /etc/fstab
+fi
+
+if "$SWAP_HIBERNATE"; then
+	grep -qw disk /sys/power/state && [ -e /sys/power/resume_offset ] \
+		|| die 'kernel does not support swapfile hibernation'
+
+	offset="$(
+		sudo env LC_ALL=C filefrag -b"$(getconf PAGESIZE)" -v /swapfile \
+			| awk '
+				$1 == "0:" {
+					gsub(/\.\./, " ")
+					if ($4 ~ /^[0-9]+$/) { print $4; found = 1 }
+				}
+				END { exit !found }
+			' || die 'cannot determine swapfile resume offset'
+	)"
+	uuid="$(device_uuid "$(device_of /swapfile)")"
+	[ -n "$uuid" ] || die 'cannot determine resume device UUID'
+
+	if [ -f /etc/arch-release ] && [ -f /boot/syslinux.cfg ]; then
+		for cfg in /boot/syslinux.cfg /boot/EFI/BOOT/syslinux.cfg; do
+			[ -f "$cfg" ] || continue
+			sudo cat "$cfg" \
+				| awk -v opts="resume=UUID=$uuid resume_offset=$offset" '
+					/^[[:space:]]*APPEND[[:space:]]/ && /[[:space:]]root=/ {
+						gsub(/[[:space:]]+resume(_offset)?=[^[:space:]]+/, "")
+						$0 = $0 " " opts
+						found = 1
+					}
+					{ print }
+					END { exit !found }
+				' | sponge "$cfg"
+		done
+	else
+		die 'unrecognized bootloader layout'
+	fi
+
+	printf '%s\n' "$offset" | sudo tee /sys/power/resume_offset >/dev/null
+	majmin="$(awk '$5 == "/" { print $3 }' /proc/self/mountinfo)"
+	[ "$(cat /sys/power/resume)" = "$majmin" ] \
+		|| printf '%s\n' "$majmin" | sudo tee /sys/power/resume >/dev/null
 fi

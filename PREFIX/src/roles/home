@@ -14,13 +14,11 @@ in_dir() (cd "$1" && shift && "$@")
 FOR_USER="${FOR_USER:-${USER-$(whoami)}}"
 
 if exists apk; then
-	sudo apk add -q curl git git-perl gnupg make ncurses zsh
+	sudo apk add -q curl git git-perl make ncurses zsh
 elif exists apt-get; then
-	sudo apt-get install -yq curl git gnupg make zsh
-elif exists brew; then
-	brew install -y gnupg
+	sudo apt-get install -yq curl git make zsh
 elif exists pacman; then
-	sudo pacman --needed --noconfirm -qS git gnupg make zsh
+	sudo pacman --needed --noconfirm -qS git make zsh
 fi
 
 if exists zsh && [ "${SHELL-}" != "$(command -v zsh)" ]; then

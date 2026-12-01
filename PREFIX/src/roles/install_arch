@@ -2,6 +2,8 @@
 #install_arch - install arch, run as root
 set -eux
 
+device_of() { df -P "$1" | awk 'END { print $1 }'; }
+device_uuid() { sudo blkid "$1" | sed -n 's/.* UUID="\([^"]*\)".*/\1/p'; }
 in_chroot() { ! [ / -ef /proc/1/root ]; }
 sponge() { set -- "$1" "$(mktemp)" && cat >"$2" && mv "$2" "$1"; }
 set_file() (f="$1" && shift && printf '%s\n' "$@" | tee "$f" >/dev/null)
@@ -27,8 +29,7 @@ locale-gen
 echo 'LANG=en_US.UTF-8' >/etc/locale.conf
 ln -sf /usr/share/zoneinfo/Europe/Amsterdam /etc/localtime
 hwclock --systohc || :
-ROOT_DEV="$(df -P / | awk 'END { print $1 }')"
-ROOT_UUID="$(blkid --output export "$ROOT_DEV" | sed -n 's/^UUID=//p')"
+ROOT_UUID="$(device_uuid "$(device_of /)")"
 grep -q '^[^#]' /etc/fstab || genfstab -Up / >/etc/fstab
 pacman-key --init
 pacman-key --populate \

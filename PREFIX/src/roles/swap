@@ -12,6 +12,10 @@ case "${CREATE_SWAP-}" in
 "")
 	if grep -qw hypervisor /proc/cpuinfo; then
 		CREATE_SWAP=false
+	elif
+		[ "$(df -Pk / | awk 'END { print $2 }')" -lt $((4 * ${MEM_SIZE%K})) ]
+	then
+		CREATE_SWAP=false
 	else
 		CREATE_SWAP=true
 	fi

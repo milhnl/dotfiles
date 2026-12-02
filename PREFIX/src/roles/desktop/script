@@ -19,14 +19,21 @@ Linux)
 					"-f mil" --noissue --noclear %I $TERM
 			CONF
 		)
-		f+~ /etc/systemd/logind.conf.d/gui.conf - - - - $(
+		f+~ /etc/systemd/logind.conf.d/60-gui.conf - - - - $(
 			{ base64 | tr -d '\n'; } <<-CONF
 				[Login]
 				HandlePowerKey=lock
 				HandlePowerKeyLongPress=poweroff
-				HandleLidSwitch=suspend
+				HandleLidSwitch=suspend-then-hibernate
+				HandleSuspendKey=suspend-then-hibernate
 				HandleLidSwitchExternalPower=lock
 				HandleLidSwitchDocked=ignore
+			CONF
+		)
+		f+~ /etc/systemd/sleep.conf.d/60-gui.conf - - - - $(
+			{ base64 | tr -d '\n'; } <<-CONF
+				[Sleep]
+				HibernateDelaySec=3600
 			CONF
 		)
 	EOF

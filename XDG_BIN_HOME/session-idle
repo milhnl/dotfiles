@@ -30,15 +30,21 @@ session_idle_output() {
 }
 
 session_idle() {
-	case "${1-}" in
-	--bat | --battery) on_battery_power || return 0 && shift ;;
-	--ac) ! on_battery_power || return 0 && shift ;;
-	--locked) pgrep -x swaylock || return 0 && shift ;;
-	esac
+	while :; do
+		case "${1-}" in
+		--bat | --battery) on_battery_power || return 0 ;;
+		--ac) ! on_battery_power || return 0 ;;
+		--locked) pgrep -x swaylock || return 0 ;;
+		*) break ;;
+		esac
+		shift
+	done
 	case "${1-}" in
 	"")
 		exec swayidle -w \
-			timeout 15 'session-idle --locked off' resume 'session-idle on' \
+			timeout 15 'session-idle --bat --locked suspend' \
+			timeout 15 'session-idle --ac --locked off' \
+			resume 'session-idle on' \
 			timeout 50 'session-idle --bat dim' resume 'session-idle restore' \
 			timeout 60 'session-idle --bat off' resume 'session-idle on' \
 			timeout 90 'session-idle --bat suspend' \

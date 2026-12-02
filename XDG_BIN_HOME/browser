@@ -93,28 +93,6 @@ browser_ff() {
 		fi
 		;;
 	esac
-	export PROFILE
-	([ "${XDG_SESSION_TYPE-}" != wayland ] || ! exists swaymsg || sh -c '
-		sway_wait_fullscreen() {
-			i=0
-			until i="$((${i-0} + 1))" && [ "$i" -gt 9 ] ||
-				swaymsg -t get_tree | jq -e --arg id "${PROFILE-${BROWSER}}" "
-					.nodes | .[] | recurse(.nodes[]?) |
-					select(.app_id == \$id).fullscreen_mode != 0
-				" >/dev/null 2>&1; do sleep 0.1; done
-		}
-		i=0
-		until i="$((${i-0} + 1))" && [ "$i" -gt 9 ] ||
-			swaymsg -t subscribe "[ \"window\" ]" |
-				jq -e ".change == \"new\"" >/dev/null 2>&1; do sleep 0.1; done
-		sleep 0.1
-		swaymsg "[app_id=${PROFILE-${BROWSER}}] focus"
-		sleep 0.1
-		sway_wait_fullscreen
-		swaymsg fullscreen disable
-		sway_wait_fullscreen
-		swaymsg fullscreen disable
-	' &)
 	exec "$BROWSER" --profile "$FIREFOX_PROFILE" "$@"
 }
 

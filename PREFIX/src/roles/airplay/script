@@ -5,8 +5,8 @@ set -eux
 in_dir() (cd "$1" && shift && "$@")
 sponge() { set -- "$1" "$(mktemp)" && cat >"$2" && sudo mv "$2" "$1"; }
 prepend() {
-	if ! <"$1" grep -qxF "$2"; then
-		{ printf "%s\n" "$2" && cat "$1"; } | sponge "$1"
+	if ! <"$1" sudo grep -qxF "$2"; then
+		{ printf "%s\n" "$2" && sudo cat "$1"; } | sponge "$1"
 	fi
 }
 
@@ -27,11 +27,6 @@ makepkg_needed() {
 
 SINK_TYPE="${SINK_TYPE-pipewire}"
 
-if </proc/cpuinfo grep -q '^Model.*Raspberry Pi 3'; then
-	prepend /boot/config.txt 'dtparam=audio=on'
-	prepend /boot/config.txt 'dtoverlay=pisound'
-fi
-
 #Install shairport-sync usable development version
 in_dir airplay makepkg_needed nqptp
 in_dir airplay makepkg_needed shairport-sync
@@ -46,7 +41,6 @@ expr "$(readlink -f /usr/lib/libsodium.so.23)" : /usr/lib/libsodium.so \
 	>/dev/null \
 	|| sudo ln -s /usr/lib/libsodium.so.26 /usr/lib/libsodium.so.23
 
-MPRIS_SERVICE_BUS=session
 case "$SINK_TYPE" in
 alsa)
 	MPRIS_SERVICE_BUS=system
@@ -57,17 +51,24 @@ alsa)
 			-e "s/\\\$ALSA_MIXER/$ALSA_MIXER/" \
 			| sudo tee "/etc/asound.conf" >/dev/null
 	fi
-	sudo pacman --needed --noconfirm -qS alsa-utils
+	ALSA_MIXER="${ALSA_MIXER-Master}"
+	;;
+pipewire)
+	MPRIS_SERVICE_BUS=session
 	;;
 esac
-ALSA_MIXER="${ALSA_MIXER-Master}"
 
 <"airplay/shairport-sync.conf" sed \
-	-e "s/\\\$ALSA_MIXER/$ALSA_MIXER/" \
+	-e "s/\\\$ALSA_MIXER/${ALSA_MIXER-}/" \
 	-e "s/\\\$MPRIS_SERVICE_BUS/$MPRIS_SERVICE_BUS/" \
 	| sudo tee "/etc/shairport-sync.conf" >/dev/null
 
 if [ "$SINK_TYPE" = alsa ]; then
 	sudo systemctl enable shairport-sync nqptp avahi-daemon
 	sudo systemctl restart shairport-sync nqptp avahi-daemon
+fi
+
+if </proc/cpuinfo grep -q '^Model.*Raspberry Pi 3'; then
+	prepend /boot/config.txt 'dtparam=audio=on'
+	prepend /boot/config.txt 'dtoverlay=pisound'
 fi

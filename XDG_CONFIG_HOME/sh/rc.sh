@@ -40,13 +40,11 @@ esphome() (
 	for device in *.yaml; do
 		! [ "$device" = secrets.yaml ] || continue
 		device="$(echo "$device" | sed "s_^./__;s/.yaml\$//;s/-/_/g")"
-		for suf in _api_key _ota_password; do
-			if ! grep -q "^$device$suf: " secrets.yaml; then
-				val="$(</dev/urandom head -c32 | base64)"
-				printf "%s: %s\n" "$device$suf" "$val" >>secrets.yaml
-				printf "Creating keys for %s\n" "$device" >&2
-			fi
-		done
+		if ! grep -q "^${device}_api_key: " secrets.yaml; then
+			val="$(</dev/urandom head -c32 | base64)"
+			printf "%s: %s\n" "${device}_api_key" "$val" >>secrets.yaml
+			printf "Creating keys for %s\n" "$device" >&2
+		fi
 	done
 	if [ secrets.yaml -nt "$esecrets" ]; then
 		<secrets.yaml pass insert -fm "misc/secrets.yaml"

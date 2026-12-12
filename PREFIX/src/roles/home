@@ -14,7 +14,7 @@ in_dir() (cd "$1" && shift && "$@")
 FOR_USER="${FOR_USER:-${USER-$(whoami)}}"
 
 if exists apk; then
-	sudo apk add -q curl git git-perl make ncurses zsh
+	sudo apk add -q curl git git-perl make ncurses zsh ncurses-terminfo
 elif exists apt-get; then
 	sudo apt-get install -yq curl git make zsh
 elif exists pacman; then
@@ -61,5 +61,10 @@ in_dir "${DOTFILES-$PREFIX/dot}" for_user make link
 echo "hsts-file = $XDG_CACHE_HOME/wget-hsts" \
 	| for_user tee "$XDG_CONFIG_HOME/wgetrc" >/dev/null
 
-ln -s "$XDG_CONFIG_HOME/ghostty/$(uname -s).ghostty" \
+infocmp xterm-ghostty >/dev/null 2>&1 \
+	|| [ ! -e /usr/share/terminfo/g/ghostty ] \
+	|| [ -e /usr/share/terminfo/x/xterm-ghostty ] \
+	|| sudo ln -s /usr/share/terminfo/g/ghostty \
+		/usr/share/terminfo/x/xterm-ghostty
+ln -fs "$XDG_CONFIG_HOME/ghostty/$(uname -s).ghostty" \
 	"$XDG_CONFIG_HOME/ghostty/os.ghostty"

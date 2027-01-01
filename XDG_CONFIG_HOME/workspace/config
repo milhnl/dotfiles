@@ -69,9 +69,8 @@ git config user.email "michiel@eforah.nl"
 git switch develop
 make env
 ### cd
-(pass show finrust.env | while read -r l; do envset "${l%%=*}" "${l#*=}"; done)
-run() {
-    ssh iau -fNTL 1433:localhost:1433 '
+run() (
+    [ "$(uname -s)" = Linux ] || ssh iau -fNTL 1433:localhost:1433 '
         docker start mssql-server >/dev/null 2>&1 \
             || docker run --name=mssql-server -e ACCEPT_EULA=Y \
             -e MSSQL_SA_PASSWORD=P.ssw0rd -p 1433:1433 \
@@ -79,6 +78,8 @@ run() {
     ' || return 1
     cd "$(workspace info finrust | sed 's/[^ ]* //')" || return 1
     make env || return 1
+    pass show finrust.env \
+        | while read -r l; do envset "${l%%=*}" "${l#*=}"; done
     if [ "${1-}" = --prod ] || [ "${1-}" = --production ]; then
         dotnet publish --configuration Release || return 1
         export ASPNETCORE_ENVIRONMENT=Production
@@ -87,12 +88,11 @@ run() {
     fi
     notify-send "Finrust" "running"
     (sh -c 'sleep 3; curl -q localhost:5000' >/dev/null 2>&1 &)
-    sh -xeuc '. ./.env; cd src/WebUi; exec "$@"' -- \
+    sh -euc '. ./.env; cd src/WebUi; exec "$@"' -- \
         "bin/net$(
-            <global.json jq -r \
-                ".sdk.version | split(\".\") | .[:2] | join(\".\")"
+            <global.json jq -r '.sdk.version | split(".") | .[:2] | join(".")'
         )/Finrust.WebUi"
-}
+)
 
 ## proxyrust
 git clone https://michieleforah@bitbucket.org/eforah/proxyrust .
